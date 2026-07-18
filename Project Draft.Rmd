@@ -1,0 +1,38 @@
+---
+title: "Project Draft"
+output: html_document
+date: "2026-07-18"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r libraries, include=FALSE}
+  # run install.packages("elasticnet", "jackstraw", "Seurat") in your console if needed
+  library(elasticnet)
+  library(jackstraw)
+  library(Seurat)
+```
+
+Put draft of project here, will eventually turn this into the final draft I think..
+
+Introduction:
+  Throughout the class, we have learned of a few ways to perform exploratory data analysis on a high-dimensional dataset. The standard is ordinary PCA, but we would like to compare it to sparse PCA and the Jackstraw method, as well as factor analysis as a standalone option worth considering [add any other details about the methods worth mentioning here]. We will perform all methods on the same dataset, and will compare the results both qualitatively and with variance explained by each method.
+     
+Data:
+  [Sebastian, describe the data here a bit?]
+     
+Methods:
+  We will perform regular PCA on our data using the standard function prcomp in base R, sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness, and the Jackstraw method using the jackstraw_pca function in the jackstraw package [or use Seurat package, more relevant to our data but also more complex...]. To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon].
+  
+Results:
+  Basic Data diagnostics, missingness, etc.:
+  PCA:
+  Sparse PCA:
+  Jackstraw method:
+  Factor Analysis:
+    Below is the scree plot of variances corresponding to each principal component:
+```{scree Plot, echo=FALSE}
+  scree(d, pc = FALSE)
+```
