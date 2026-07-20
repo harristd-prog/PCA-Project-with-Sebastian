@@ -15,18 +15,22 @@ knitr::opts_chunk$set(echo = TRUE)
   library(Seurat)
 ```
 
-Put draft of project here, will eventually turn this into the final draft I think..
+## Project title {.tabset}
 
-Introduction:
+
+### Introduction:
   Throughout the class, we have learned of a few ways to perform exploratory data analysis on a high-dimensional dataset. The standard is ordinary PCA, but we would like to compare it to sparse PCA and the Jackstraw method, as well as factor analysis as a standalone option worth considering [add any other details about the methods worth mentioning here]. We will perform all methods on the same dataset, and will compare the results both qualitatively and with variance explained by each method.
      
-Data:
+### Data:
   [Sebastian, describe the data here a bit?]
      
-Methods:
-  We will perform regular PCA on our data using the standard function prcomp in base R, sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness, and the Jackstraw method using the jackstraw_pca function in the jackstraw package [or use Seurat package, more relevant to our data but also more complex...]. To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon].
+### Methods:
+  We will perform regular PCA on our data using the standard function prcomp in base R, sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness, and the Jackstraw method using the jackstraw_pca function in the jackstraw package [or use Seurat package, more relevant to our data but also more complex...]. 
+  To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon]. Specifically, we will perform Exploratory Factor Analysis (EFA) using a scree plot to determine the number of factors and with the factanal function in base R to do EFA. We will not drop any variables as the source does so that we can more directly compare this method with the others.
   
-Results:
+  We will compare the methods both qualitative and by reporting the percent of variance in the data explained with our method.
+  
+### Results:
   Basic Data diagnostics, missingness, etc.:
   PCA:
   Sparse PCA:
@@ -36,3 +40,5 @@ Results:
 ```{scree Plot, echo=FALSE}
   scree(d, pc = FALSE)
 ```
+
+### Discussion:
