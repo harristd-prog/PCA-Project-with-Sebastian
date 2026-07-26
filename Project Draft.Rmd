@@ -1,14 +1,14 @@
 ---
 title: "Project Draft"
-output: html_document
+output: pdf_document
 date: "2026-07-18"
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(echo = FALSE)
 ```
 
-```{r libraries, include=FALSE}
+```{r libraries}
   # run install.packages("elasticnet", "jackstraw", "Seurat") in your console if needed
   library(elasticnet)
   library(jackstraw)
@@ -26,14 +26,42 @@ knitr::opts_chunk$set(echo = TRUE)
      
 ### Methods:
   We will perform regular PCA on our data using the standard function prcomp in base R, sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness, and the Jackstraw method using the jackstraw_pca function in the jackstraw package [or use Seurat package, more relevant to our data but also more complex...]. 
-  To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon]. Specifically, we will perform Exploratory Factor Analysis (EFA) using a scree plot to determine the number of factors and with the factanal function in base R to do EFA. We will not drop any variables as the source does so that we can more directly compare this method with the others.
+  To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon]. Specifically, we will perform Exploratory Factor Analysis (EFA) using a scree plot to determine the number of factors and the factanal function in base R to do EFA. We will not drop any variables as the source does so that we can more directly compare this method with the others.
   
-  We will compare the methods both qualitative and by reporting the percent of variance in the data explained with our method.
+  We will compare the methods both qualitatively and by reporting the percent of variance in the data explained with our method.
   
 ### Results:
   Basic Data diagnostics, missingness, etc.:
+```{r data loading}
+d_exp = readRDS("data/processed/GSE10072_expression_data.rds")
+d_feat = readRDS("data/processed/GSE10072_feature_data.rds")
+d_samp = readRDS("data/processed/GSE10072_sample_data.rds")
+# center expression data by row means
+d_exp = d_exp - rowMeans(d_exp)
+```
   PCA:
+```{r base PCA}
+  # remember to transpose everything, PCA expects (obs)x(vars) while we have (vars)x(obs)
+  # comment/uncomment out the prcomp line as needed, it can take a bit of computing power
+  #base_pca = prcomp(t(d_exp))
+  # still figuring out what we should color by, tissue type (cancer vs not) sounds good??
+  plot(base_pca$x[,1], base_pca$x[,2], xlab = "PC1", ylab = "PC2", pch = 19, col = d_samp$tissue_type)
+  legend("topright", legend = levels(d_samp$tissue_type), col = 1:2, pch = 19)
+  
+  base_cum_var = summary(base_pca)$importance[3,]
+  plot(1:length(base_cum_var), base_cum_var, xlab = "Number of principle components",
+       ylab = "Percent variance explained")
+```
   Sparse PCA:
+```{r SPCA}
+  sparse_pca = spca(t(d_exp), K = 10, para = rep(100, 10), type = "predictor", sparse = "varnum")
+  # still figuring out what we should color by, tissue type (cancer vs not) sounds good??
+  plot(sparse_pca$x[,1], sparse_pca$x[,2], xlab = "SPC1", ylab = "SPC2", pch = 19, col = d_samp$tissue_type)
+  legend("topright", legend = levels(d_samp$tissue_type), col = 1:2, pch = 19)
+  
+  sparse_cum_var = summary(sparse_pca)$importance[3,]
+  plot(1:length(sparse_cum_var), sparse_cum_var, xlab = "Number of sparse principle components", ylab = "Percent variance explained")
+```
   Jackstraw method:
   Factor Analysis:
     Below is the scree plot of variances corresponding to each principal component:
