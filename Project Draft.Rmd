@@ -8,11 +8,13 @@ date: "2026-07-18"
 knitr::opts_chunk$set(echo = FALSE)
 ```
 
-```{r libraries}
+```{r libraries, include=FALSE}
   # run install.packages("elasticnet", "jackstraw", "Seurat") in your console if needed
   library(elasticnet)
   library(jackstraw)
   library(Seurat)
+  library(matrixStats)
+  library(ggplot2)
 ```
 
 ## Project title {.tabset}
@@ -39,11 +41,13 @@ d_samp = readRDS("data/processed/GSE10072_sample_data.rds")
 # center expression data by row means
 d_exp = d_exp - rowMeans(d_exp)
 ```
+
   PCA:
+  We first run basic PCA on our expression data. Plotting the first two PCs and coloring by cancerous versus healthy tissue types shows that the first PC appears to be a mixture of genes that capture cancer outcome.
 ```{r base PCA}
   # remember to transpose everything, PCA expects (obs)x(vars) while we have (vars)x(obs)
   # comment/uncomment out the prcomp line as needed, it can take a bit of computing power
-  #base_pca = prcomp(t(d_exp))
+  base_pca = prcomp(t(d_exp))
   # still figuring out what we should color by, tissue type (cancer vs not) sounds good??
   plot(base_pca$x[,1], base_pca$x[,2], xlab = "PC1", ylab = "PC2", pch = 19, col = d_samp$tissue_type)
   legend("topright", legend = levels(d_samp$tissue_type), col = 1:2, pch = 19)
@@ -52,6 +56,14 @@ d_exp = d_exp - rowMeans(d_exp)
   plot(1:length(base_cum_var), base_cum_var, xlab = "Number of principle components",
        ylab = "Percent variance explained")
 ```
+
+  Though we already see how much variance in our data is explained by each PC cumulatively, it is helpful to see the individual variance explained as well in the scree plot below. This shows that we have an "elbow" at 3 PCs, which according to standard implementation of EFA means we will allow for 3 factors.  
+
+```{r scree Plot, echo=FALSE}
+  screeplot(base_pca, min = 10, main = "Scree Plot of variance explained by each PC")
+```
+
+
   Sparse PCA:
 ```{r SPCA}
   sparse_pca = spca(t(d_exp), K = 10, para = rep(100, 10), type = "predictor", sparse = "varnum")
@@ -63,10 +75,31 @@ d_exp = d_exp - rowMeans(d_exp)
   plot(1:length(sparse_cum_var), sparse_cum_var, xlab = "Number of sparse principle components", ylab = "Percent variance explained")
 ```
   Jackstraw method:
+```{r Jack}
+  # should first determine number of significant PCs for later by using permuationPA
+  # not transposed this time, this function expects rows to be features
+  num_jacks = permutationPA(d_exp, verbose = FALSE)
+  # idea is to capture p-values for every feature corresponding to the first 3 PCs; since we're testing whether any of ~22,000 features belongs in each PC, use a Bonferroni-correct significance level
+  jack_pval = data.frame(
+    PC1 = jackstraw_pca(d_exp, r = num_jacks$r, r1 = 1, verbose = FALSE)$p.value,
+    PC2 = jackstraw_pca(d_exp, r = num_jacks$r, r1 = 2, verbose = FALSE)$p.value,
+    PC3 = jackstraw_pca(d_exp, r = num_jacks$r, r1 = 3, verbose = FALSE)$p.value
+    )
+  
+  sign_lev = 0.05 / nrow(d_exp)
+  jack_include = matrix(as.numeric(jack_pval < sign_lev), ncol = 3)
+  # no clear way to get Jackstraw-corrected PCs from what I can tell, but we can just plot the resulting p-values, or die trying
+  #also tried including a heatmap of whether each p-value passed under a Bonferroni-corrected threshold, but none did
+  heatmap(as.matrix(jack_pval), Rowv = NA, Colv = NA, col = hcl.colors(50, "YlOrRd"), 
+          scale = "none", 
+          main = "Heatmap of p-values corresponding to first 3 PCs, red close to 0")
+  
+  jack_cum_var = summary(jack_pca)$importance[3,]
+  plot(1:length(jack_cum_var), jack_cum_var, 
+       xlab = "Number of Jackstraw principle components", ylab = "Percent variance explained")
+  
+```
   Factor Analysis:
     Below is the scree plot of variances corresponding to each principal component:
-```{scree Plot, echo=FALSE}
-  scree(d, pc = FALSE)
-```
 
 ### Discussion:
