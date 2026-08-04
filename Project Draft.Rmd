@@ -1,7 +1,8 @@
 ---
-title: "Project Draft"
+title: "PM 579 class project"
 output: pdf_document
 date: "2026-07-18"
+author: "Timothy Harris and Sebastian Martinez"
 ---
 
 ```{r setup, include=FALSE}
@@ -23,20 +24,22 @@ knitr::opts_chunk$set(echo = FALSE, warning = FALSE)
 ### Introduction:
   Throughout the class, we have learned of a few ways to perform exploratory data analysis on a high-dimensional dataset. Gene expression data are good example of this type of problem as they have measurements of thousands of probes but have fewer biological samples. This makes the data difficult to visualize and interpret without first reducing the dimensionality.
 The standard is ordinary PCA which represents the original data using a smaller number of components that capture the main patterns of variation. However, ordinary PCA generally gives nonzero loading to nearly every probe which makes it difficult to determine which are the most important probes in each component.
-We will compare ordinary PCA with sparse PCA which restricts each component to a smaller number of probes and may explain less variation but will be easier to interpret.
-We will also apply the Jackstraw method to the PCA results since it adds statistical inference to PCA by testing which probes are significantly associated with the estimated components.
-Finally, we will consider exploratory factor analysis (EFA) as a separate latent variable approach. PCA summarizes the total variation in the observed variables whereas factor analysis attempts to explain the shared covariance among variables with a smaller number of unobserved factors. 
-We will perform all methods on the same dataset, and will compare the results both qualitatively and with variance explained by each method.
+
+  We will apply the Jackstraw method to the PCA results since it adds statistical inference to PCA by testing which probes are significantly associated with the estimated components. We will also compare ordinary and Jackstraw-corrected PCA with sparse PCA which restricts each component to a smaller number of probes and may explain less variation but will be easier to interpret.
+  
+  While we planned to also conduct exploratory factor analysis (EFA) on our data, we ran into memory space issues and had to leave it out for practical reasons. 
+  
+  We will perform all methods on the same dataset, and will compare the results both qualitatively and with variance explained by each method.
      
 ### Data:
-We analyzed the publicly available GSE10072 gene expression dataset. The dataset contains 107 human lung tissue samples using the Affymetrix GPL96 microarray platform with the expression measurements for 22,283 probe sets. Of the 107 samples, 58 are lung adenocarcinoma samples and 49 are normal lung-tissue samples. Thirty three participants contributed both a tumor sample and a matched nomrla sample while the remaning only provided one tissue type. 
-The expression values had been processed and normalized using Robust Multi-array Average method. Because some participants contributed both tumor and normal samples, the observations are not fully independent. However, the current projecti is exploratory and focuses on identifying  patterns in the dataset. 
+  We analyzed the publicly available GSE10072 gene expression dataset. The dataset contains 107 human lung tissue samples using the Affymetrix GPL96 microarray platform with the expression measurements for 22,283 probe sets. Of the 107 samples, 58 are lung adenocarcinoma samples and 49 are normal lung-tissue samples. Thirty three participants contributed both a tumor sample and a matched nomrla sample while the remaning only provided one tissue type. 
+The expression values had been processed and normalized using Robust Multi-array Average method. Because some participants contributed both tumor and normal samples, the observations are not fully independent. However, the current project is exploratory and focuses on identifying  patterns in the dataset. 
 
 ### Methods:
-  We will perform regular PCA on our data using the standard function prcomp in base R, sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness, and the Jackstraw method using the jackstraw_pca function in the jackstraw package [or use Seurat package, more relevant to our data but also more complex...]. 
-  To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon]. Specifically, we will perform Exploratory Factor Analysis (EFA) using a scree plot to determine the number of factors and the factanal function in base R to do EFA. We will not drop any variables as the source does so that we can more directly compare this method with the others.
+  We will perform regular PCA on our data using the standard function prcomp in base R, the Jackstraw method using the jackstraw_pca function in the jackstraw package, and sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness. For our purposes specifically we will look for three sparse principle components with a maximum of 25 nonzero loadings each. 
+  To perform factor analysis, we planned to closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon]. Specifically, we wanted to perform EFA using a scree plot to determine the number of factors and the factanal function in base R to do EFA. We would not have dropped any variables as the source does so that we can more directly compare this method with the others.
   
-  We will compare the methods both qualitatively and by reporting the percent of variance in the data explained with our method.
+  We will compare the methods sequentially due to the inherent hierarchy of complexity in the models. First, we will generate a heatmap showing the density of significant loadings according to the Jackstraw method, with an uncorrected significance level of $\alpha = 0.05$. Next after performing sparse PCA, we will generate additional heatmaps showing how similar each of the loadings are for the first few (sparse) principle components. We will then show the projections of each observation onto the first two SPCs and compare with the standard projection graph from regular PCA. Lastly, we will compare the proportion of variance explained by the first 3 SPCs to the first 3 normal PCs.
   
 ### Results:
   Basic Data diagnostics, missingness, etc.:
@@ -50,7 +53,8 @@ d_exp = d_exp - rowMeans(d_exp)
 
   PCA:
   We first run basic PCA on our expression data. Plotting the first two PCs and coloring by cancerous versus healthy tissue types shows that the first PC appears to be a mixture of genes that capture cancer outcome.
-```{r base PCA}
+  
+```{r base PCA, results = 'asis'}
   # remember to transpose everything, PCA expects (obs)x(vars) while we have (vars)x(obs)
   # comment/uncomment out the prcomp line as needed, it can take a bit of computing power
   base_pca = prcomp(t(d_exp))
@@ -61,8 +65,9 @@ d_exp = d_exp - rowMeans(d_exp)
   base_cum_var = summary(base_pca)$importance[3,]
   plot(1:length(base_cum_var), base_cum_var, xlab = "Number of principle components",
        ylab = "Percent variance explained")
+  cat(paste("Proportion of variance cumulatively explained by 3 PCs:", base_cum_var[3]))
 ```
-
+  
   Though we already see how much variance in our data is explained by each PC cumulatively, it is helpful to see the individual variance explained as well in the scree plot below. This shows that we have an "elbow" at 3 PCs, which according to standard implementation of EFA means we will allow for 3 factors.  
 
 ```{r scree Plot, echo=FALSE}
@@ -70,6 +75,7 @@ d_exp = d_exp - rowMeans(d_exp)
 ```
 Jackstraw method:
   We will proceed now to examining our base PCA using the Jackstraw method, specifically focusing on the first 3 PCs and reporting the number of significant loadings according to a standard significance level of $\alpha = 0.05$.
+  
 ```{r Jack}
   # should first determine number of significant PCs for later by using permuationPA
   # not transposed this time, this function expects rows to be features
@@ -82,7 +88,7 @@ Jackstraw method:
     )
   
   sign_lev = 0.05 / nrow(d_exp)
-  jack_include = matrix(as.numeric(jack_pval < sign_lev), ncol = 3)
+  jack_include = matrix(as.numeric(jack_pval < 0.05), ncol = 3)
   # no clear way to get Jackstraw-corrected PCs from what I can tell, but we can just plot the resulting p-values, or die trying
   #also tried including a heatmap of whether each p-value passed under a Bonferroni-corrected threshold, but none did
   heatmap(as.matrix(jack_pval), Rowv = NA, Colv = NA, col = hcl.colors(50, "YlOrRd"), 
@@ -91,33 +97,59 @@ Jackstraw method:
 ```
 ```{r Jack res, results = 'asis'}
   cat(paste("Number of significant loadings in PC1:", sum(jack_pval$PC1 < 0.05), 
-              "\nNumber of significant loadings in PC2:", sum(jack_pval$PC2 < 0.05),
-              "\nNumber of significant loadings in PC3:", sum(jack_pval$PC3 < 0.05)))
+              "\n. Number of significant loadings in PC2:", sum(jack_pval$PC2 < 0.05),
+              "\n. Number of significant loadings in PC3:", sum(jack_pval$PC3 < 0.05)))
 ```
+
 
   Sparse PCA:
-    We move on next to sparse PCA, generating 3 SPCs with 25 nonzero loadings each to keep things manageable
-```{r SPCA}
+    We move on next to sparse PCA, generating 3 SPCs with 25 nonzero loadings each to keep things manageable. We can compare the resulting SPCs with the ordinary PCs, both before and after thinning them out with Jackstraw p-values, with red indicating regions of gene loadings that are similar between pairs of PCA variants:
+    
+```{r SPCA HMap 1}
   sparse_pca = readRDS("results/all_genes_elasticnet_spca_3x25.rds")
   
-  # still figuring out what we should color by, tissue type (cancer vs not) sounds good??
-  plot(sparse_pca$x[,1], sparse_pca$x[,2], xlab = "SPC1", ylab = "SPC2", pch = 19, col = d_samp$tissue_type)
+  base_spca_comp = data.frame(PC1 = abs(base_pca$rotation[,1] - sparse_pca$loadings[,1]),
+                              PC2 = abs(base_pca$rotation[,2] - sparse_pca$loadings[,2]),
+                              PC3 = abs(base_pca$rotation[,3] - sparse_pca$loadings[,3]))
+  heatmap(as.matrix(base_spca_comp), Rowv = NA, Colv = NA, col = hcl.colors(50, "YlOrRd"), 
+          scale = "none", 
+          main = "First 3 PC differences, unadjusted and sparse")
+```
+```{r SPCA HMap 2}
+  jack_spca_comp = data.frame(
+    PC1 = abs(base_pca$rotation[,1]*jack_include[,1] - sparse_pca$loadings[,1]),
+    PC2 = abs(base_pca$rotation[,2]*jack_include[,2] - sparse_pca$loadings[,2]),
+    PC3 = abs(base_pca$rotation[,3]*jack_include[,3] - sparse_pca$loadings[,3]))
+  heatmap(as.matrix(jack_spca_comp), Rowv = NA, Colv = NA, col = hcl.colors(50, "YlOrRd"), 
+          scale = "none", 
+          main = "First 3 PC differences, Jack adjusted and sparse")
+```
+  
+  As we can see, despite the extreme sparseness of our SPCA, most of the first 3 (S)PCs agree at most gene loadings. Let's next see if plotting the projection of our data onto the first 2 SPCs generates a similar picture:
+  
+```{r SPCA proj}
+  proj = t(d_exp)%*%sparse_pca$loadings[,1:2]
+  plot(proj[,1], proj[,2], xlab = "SPC1", ylab = "SPC2", pch = 19, col = d_samp$tissue_type)
   legend("topright", legend = levels(d_samp$tissue_type), col = 1:2, pch = 19)
-  
-  sparse_cum_var = summary(sparse_pca)$importance[3,]
-  plot(1:length(sparse_cum_var), sparse_cum_var, xlab = "Number of sparse principle components", ylab = "Percent variance explained")
 ```
   
-  Factor Analysis:
-    Recall that according to the scree plot, we decided on an EFA with 3 latent factors.
-    
-```{r Fact, results = 'asis'}
-  fact = factanal(x = t(d_exp), factors = 3, rotation = "promax")
-  print(fact$correlation)
+  Maybe surprisingly, we see that the first sparse principle component also captures tissue type, just like the first ordinary princpal component. One last comparison though is to see what amount of variance is explained by SPCA.
+  
+```{r SPCA PVE}
+  plot(x = 1:3, y = sparse_pca$pev, xlab = "Sparse principle component", ylab = "Percent variance explained", col = "blue", main = "Proportion variance explained, individually (blue) and cumulatively (red), \ncompared to PVE for first 3 regular PCs (green)", ylim = c(0, 0.5))
+  points(x = 1:3, y = c(sparse_pca$pev[1], sparse_pca$pev[1] + sparse_pca$pev[2], 
+                           sum(sparse_pca$pev)), col = "red")
+  abline(h = base_cum_var[3], col = "green")
 ```
-
+  
+  Notice that the cumulative variance explained by 3 SPCs is far below the regular PCA quantity, which is to be expected given the strictness of our specific SPCA. 
+  
 ### Discussion:
 
-Ordinary PCA gave us a broad summary of the major variation in the gene expression data while sparse PCA represented each component using a smaller group of probes. Restricting each sparse component to 25 probes made the components easier to interpret although this may have reduced the amount of variation explained compared to regular PCA.
-The jackstraw analysis provided a different type of information by testing the statistical evidence for individual probe-component associations. Although several probes were remained significant using an unadjusted threshild of 0.05, none were signifcant after applying Bonferroni correction. This does not mean that the PCA was uninformative rather that the Bonferroni correction may be conservative for gene expression data as many of the probes are correlated and do no represent independent tests. Controlling the false discovery rate may provide a more appropriate balance between identifying a meaningful association and limiting the false positive results. 
-The factor analysis was difficult to apply because the number of proes were much alrger than the number of samples. Therefore a feature reduction step would be needed before fitting the model. Because this analysis would only use a subset of the probes, the reslts would be directly comparable with PCA performed using the full expression matril. Thus, factor analysis may therefore be more appropriate as an additional exploratory analysis than as a direct comparison with the PCA methods.
+  Ordinary PCA gave us a broad summary of the major variation in the gene expression data, with the general methods of presenting PCA working quite well for our data. We only wish we could have found another donor trait that was accurately predicted by the second principal component.
+  
+  The jackstraw analysis provided a different type of information by testing the statistical evidence for individual gene-component associations. Although several genes remained significant using an unadjusted threshold of 0.05, none were signifcant after applying a Bonferroni correction. This does not mean that the PCA was uninformative rather that the Bonferroni correction may be conservative for gene expression data as many of the probes are correlated and do no represent independent tests. Controlling the false discovery rate may provide a more appropriate balance between identifying a meaningful association and limiting the false positive results. However, we felt that delving further into multiple testing techniques was beyond the scope of this project.
+  
+  While sparse PCA represented each component using a smaller group of genes. Restricting each sparse component to 25 genes made the components easier to interpret although this vastly reduced the amount of variation explained compared to regular PCA.
+  
+  The factor analysis was difficult to apply because the number of genes were much larger than the number of samples. Therefore a feature reduction step would be needed before fitting the model. Because this analysis would only use a subset of the genes, the results would be directly comparable with PCA performed using the full expression matrix. Thus, factor analysis may therefore be more appropriate as an additional exploratory analysis than as a direct comparison with the PCA methods.
