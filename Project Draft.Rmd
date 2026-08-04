@@ -5,7 +5,7 @@ date: "2026-07-18"
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = FALSE)
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE)
 ```
 
 ```{r libraries, include=FALSE}
@@ -62,19 +62,8 @@ d_exp = d_exp - rowMeans(d_exp)
 ```{r scree Plot, echo=FALSE}
   screeplot(base_pca, min = 10, main = "Scree Plot of variance explained by each PC")
 ```
-
-
-  Sparse PCA:
-```{r SPCA}
-  sparse_pca = spca(t(d_exp), K = 10, para = rep(100, 10), type = "predictor", sparse = "varnum")
-  # still figuring out what we should color by, tissue type (cancer vs not) sounds good??
-  plot(sparse_pca$x[,1], sparse_pca$x[,2], xlab = "SPC1", ylab = "SPC2", pch = 19, col = d_samp$tissue_type)
-  legend("topright", legend = levels(d_samp$tissue_type), col = 1:2, pch = 19)
-  
-  sparse_cum_var = summary(sparse_pca)$importance[3,]
-  plot(1:length(sparse_cum_var), sparse_cum_var, xlab = "Number of sparse principle components", ylab = "Percent variance explained")
-```
-  Jackstraw method:
+Jackstraw method:
+  We will proceed now to examining our base PCA using the Jackstraw method, specifically focusing on the first 3 PCs and reporting the number of significant loadings according to a standard significance level of $\alpha = 0.05$.
 ```{r Jack}
   # should first determine number of significant PCs for later by using permuationPA
   # not transposed this time, this function expects rows to be features
@@ -92,14 +81,35 @@ d_exp = d_exp - rowMeans(d_exp)
   #also tried including a heatmap of whether each p-value passed under a Bonferroni-corrected threshold, but none did
   heatmap(as.matrix(jack_pval), Rowv = NA, Colv = NA, col = hcl.colors(50, "YlOrRd"), 
           scale = "none", 
-          main = "Heatmap of p-values corresponding to first 3 PCs, red close to 0")
-  
-  jack_cum_var = summary(jack_pca)$importance[3,]
-  plot(1:length(jack_cum_var), jack_cum_var, 
-       xlab = "Number of Jackstraw principle components", ylab = "Percent variance explained")
-  
+          main = "Heatmap of p-values for first 3 PCs, red close to 0")
 ```
+```{r Jack res, results = 'asis'}
+  cat(paste("Number of significant loadings in PC1:", sum(jack_pval$PC1 < 0.05), 
+              "\nNumber of significant loadings in PC2:", sum(jack_pval$PC2 < 0.05),
+              "\nNumber of significant loadings in PC3:", sum(jack_pval$PC3 < 0.05)))
+```
+
+  Sparse PCA:
+    We move on next to sparse PCA, generating 3 SPCs with 25 nonzero loadings each to keep things manageable
+```{r SPCA}
+  sparse_pca = readRDS("results/all_genes_elasticnet_spca_3x25.rds")
+  
+  # still figuring out what we should color by, tissue type (cancer vs not) sounds good??
+  plot(sparse_pca$x[,1], sparse_pca$x[,2], xlab = "SPC1", ylab = "SPC2", pch = 19, col = d_samp$tissue_type)
+  legend("topright", legend = levels(d_samp$tissue_type), col = 1:2, pch = 19)
+  
+  sparse_cum_var = summary(sparse_pca)$importance[3,]
+  plot(1:length(sparse_cum_var), sparse_cum_var, xlab = "Number of sparse principle components", ylab = "Percent variance explained")
+```
+  
   Factor Analysis:
-    Below is the scree plot of variances corresponding to each principal component:
+    Recall that according to the scree plot, we decided on an EFA with 3 latent factors.
+    
+```{r Fact, results = 'asis'}
+  fact = factanal(x = t(d_exp), factors = 3, rotation = "promax")
+  print(fact$correlation)
+```
 
 ### Discussion:
+
+*add something here about how we would have liked to apply some kind of corrected significance level to Jackstraw-significant loadings, but plain Bonferroni gave nothing*
