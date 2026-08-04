@@ -21,11 +21,17 @@ knitr::opts_chunk$set(echo = FALSE, warning = FALSE)
 
 
 ### Introduction:
-  Throughout the class, we have learned of a few ways to perform exploratory data analysis on a high-dimensional dataset. The standard is ordinary PCA, but we would like to compare it to sparse PCA and the Jackstraw method, as well as factor analysis as a standalone option worth considering [add any other details about the methods worth mentioning here]. We will perform all methods on the same dataset, and will compare the results both qualitatively and with variance explained by each method.
+  Throughout the class, we have learned of a few ways to perform exploratory data analysis on a high-dimensional dataset. Gene expression data are good example of this type of problem as they have measurements of thousands of probes but have fewer biological samples. This makes the data difficult to visualize and interpret without first reducing the dimensionality.
+The standard is ordinary PCA which represents the original data using a smaller number of components that capture the main patterns of variation. However, ordinary PCA generally gives nonzero loading to nearly every probe which makes it difficult to determine which are the most important probes in each component.
+We will compare ordinary PCA with sparse PCA which restricts each component to a smaller number of probes and may explain less variation but will be easier to interpret.
+We will also apply the Jackstraw method to the PCA results since it adds statistical inference to PCA by testing which probes are significantly associated with the estimated components.
+Finally, we will consider exploratory factor analysis (EFA) as a separate latent variable approach. PCA summarizes the total variation in the observed variables whereas factor analysis attempts to explain the shared covariance among variables with a smaller number of unobserved factors. 
+We will perform all methods on the same dataset, and will compare the results both qualitatively and with variance explained by each method.
      
 ### Data:
-  [Sebastian, describe the data here a bit?]
-     
+We analyzed the publicly available GSE10072 gene expression dataset. The dataset contains 107 human lung tissue samples using the Affymetrix GPL96 microarray platform with the expression measurements for 22,283 probe sets. Of the 107 samples, 58 are lung adenocarcinoma samples and 49 are normal lung-tissue samples. Thirty three participants contributed both a tumor sample and a matched nomrla sample while the remaning only provided one tissue type. 
+The expression values had been processed and normalized using Robust Multi-array Average method. Because some participants contributed both tumor and normal samples, the observations are not fully independent. However, the current projecti is exploratory and focuses on identifying  patterns in the dataset. 
+
 ### Methods:
   We will perform regular PCA on our data using the standard function prcomp in base R, sparse PCA using spca function in the elasticnet library to allow us the option to directly set the sparseness, and the Jackstraw method using the jackstraw_pca function in the jackstraw package [or use Seurat package, more relevant to our data but also more complex...]. 
   To perform factor analysis, we will closely follow the steps from [this resource](https://rpubs.com/pjmurphy/758265) [fill out with details soon]. Specifically, we will perform Exploratory Factor Analysis (EFA) using a scree plot to determine the number of factors and the factanal function in base R to do EFA. We will not drop any variables as the source does so that we can more directly compare this method with the others.
@@ -112,4 +118,6 @@ Jackstraw method:
 
 ### Discussion:
 
-*add something here about how we would have liked to apply some kind of corrected significance level to Jackstraw-significant loadings, but plain Bonferroni gave nothing*
+Ordinary PCA gave us a broad summary of the major variation in the gene expression data while sparse PCA represented each component using a smaller group of probes. Restricting each sparse component to 25 probes made the components easier to interpret although this may have reduced the amount of variation explained compared to regular PCA.
+The jackstraw analysis provided a different type of information by testing the statistical evidence for individual probe-component associations. Although several probes were remained significant using an unadjusted threshild of 0.05, none were signifcant after applying Bonferroni correction. This does not mean that the PCA was uninformative rather that the Bonferroni correction may be conservative for gene expression data as many of the probes are correlated and do no represent independent tests. Controlling the false discovery rate may provide a more appropriate balance between identifying a meaningful association and limiting the false positive results. 
+The factor analysis was difficult to apply because the number of proes were much alrger than the number of samples. Therefore a feature reduction step would be needed before fitting the model. Because this analysis would only use a subset of the probes, the reslts would be directly comparable with PCA performed using the full expression matril. Thus, factor analysis may therefore be more appropriate as an additional exploratory analysis than as a direct comparison with the PCA methods.
